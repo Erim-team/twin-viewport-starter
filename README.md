@@ -24,6 +24,7 @@ A browser-native industrial digital twin starter by **ERIM Team**. Inspect a pro
 - Orbit, zoom, auto-orbit, solid and wireframe views, plus four animated camera presets.
 - Rolling RMS vibration and bearing temperature sparklines, shaft RPM, and health-colored sensor beacons.
 - Pause and resume for the rotor, beacon pulse, and telemetry history. Camera controls remain available while paused.
+- Keyboard shortcuts: `Space` (play/pause), `O` (auto-orbit), `W` (solid/wireframe), and `1`–`4` (camera presets).
 
 All measurements and health thresholds are synthetic. They illustrate interface behavior and are unsuitable for equipment diagnosis.
 

@@ -70,6 +70,29 @@ function App() {
     return () => window.clearInterval(timer)
   }, [mode, rpm, playing])
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return
+      const key = event.key.toLowerCase()
+      if (key === ' ') {
+        event.preventDefault()
+        setPlaying((value) => !value)
+      } else if (key === 'o') {
+        setOrbit((value) => !value)
+      } else if (key === 'w') {
+        setWireframe((value) => !value)
+      } else if (key >= '1' && key <= String(CAMERAS.length)) {
+        const nextPreset = CAMERAS[Number(key) - 1]
+        setPreset(nextPreset)
+        setCameraRevision((value) => value + 1)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   const color = HEALTH_COLORS[sample.health]
   const label = MODES[mode].label
   const rangeStyle = { '--range-progress': `${(rpm - MIN_RPM) * 100 / (MAX_RPM - MIN_RPM)}%` } as CSSProperties
