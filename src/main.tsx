@@ -8,6 +8,7 @@ import {
   initialHistory, sampleTelemetry,
 } from './sim/telemetry'
 import type { Mode, Sample } from './sim/telemetry'
+import { download } from './sim/export'
 import './styles.css'
 
 const formatRpm = (rpm: number) => rpm.toLocaleString('en-US')
@@ -50,6 +51,7 @@ function App() {
   const [mode, setMode] = useState<Mode>('normal')
   const [rpm, setRpm] = useState(DEFAULT_RPM)
   const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [hotspots, setHotspots] = useState(false)
   const [orbit, setOrbit] = useState(false)
   const [wireframe, setWireframe] = useState(false)
   const [preset, setPreset] = useState<CameraPreset>('Overview')
@@ -79,6 +81,8 @@ function App() {
       if (key === ' ') {
         event.preventDefault()
         setPlaying((value) => !value)
+      } else if (key === 'h') {
+        setHotspots((value) => !value)
       } else if (key === 'o') {
         setOrbit((value) => !value)
       } else if (key === 'w') {
@@ -122,6 +126,8 @@ function App() {
             <header className="panel-header">
               <h2 id="viewport-title"><Icon name="cube" /> 3D Viewport</h2>
               <div className="view-tools">
+                <button type="button" aria-pressed={hotspots} aria-keyshortcuts="H" title="Toggle sensor hotspots (H)"
+                  onClick={() => setHotspots(!hotspots)}>Hotspots <kbd>H</kbd></button>
                 <button type="button" aria-pressed={orbit} onClick={() => setOrbit(!orbit)} title="Toggle auto-orbit">
                   <Icon name="orbit" /> <span>Auto-Orbit</span>
                 </button>
@@ -132,10 +138,10 @@ function App() {
               </div>
             </header>
             <div className="viewport-frame">
-              <Viewport {...{ rpm, mode, health: sample.health, playing, orbit, wireframe, preset, cameraRevision }} />
-              <div className="scene-label"><i /> ROTARY DRIVE SKID</div>
-              <div className="scene-key" style={{ "--beacon": color } as CSSProperties}><span /> Sensor beacons</div>
-              <p className="scene-help">Drag to orbit <b>·</b> Scroll to zoom</p>
+              <Viewport {...{ rpm, mode, sample, hotspots, playing, orbit, wireframe, preset, cameraRevision }} />
+              {!hotspots && <div className="scene-label"><i /> ROTARY DRIVE SKID</div>}
+              {!hotspots && <div className="scene-key" style={{ "--beacon": color } as CSSProperties}><span /> Sensor beacons</div>}
+              {!hotspots && <p className="scene-help">Drag to orbit <b>·</b> Scroll to zoom</p>}
             </div>
             <div className="camera-bar">
               <span className="camera-label"><Icon name="camera" /> Camera</span>
@@ -184,7 +190,15 @@ function App() {
                 <div className="metric-value">{sample.temperature.toFixed(1)} <small>°C</small></div>
                 <Sparkline values={history.map((point) => point.temperature)} min={33} max={83} color="#77adf6" id="thermal-fill" />
               </div>
-              <div className="telemetry-footer"><span>{label}</span><span>{formatRpm(sample.rpm)} RPM</span></div>
+              <div className="telemetry-footer"><span>{label}</span><span>{mode === 'misalignment' ? `2× · ${(rpm / 30).toFixed(1)} Hz` : `${formatRpm(sample.rpm)} RPM`}</span></div>
+              <div className="exports">
+                Export · {history.length} samples
+                {(['csv', 'json'] as const).map(format =>
+                  <button key={format} type="button" onClick={() => download(history, mode, rpm, format)}>
+                    {format.toUpperCase()}
+                  </button>,
+                )}
+              </div>
             </section>
           </aside>
         </div>

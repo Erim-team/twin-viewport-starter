@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.0 — 2026-12-14
+
+- Extended Shaft Misalignment with a deterministic 2× shaft-order component, coupling heat and vibration, and illuminated flanges. Renamed Normal to Nominal.
+- Added four projected sensor callouts. Toggle Hotspots with `H` or the viewport button.
+- Added client-side CSV and JSON downloads with sample history and active settings.
+
 ## v0.1.0 — 2026-12-06
 
 ### Added

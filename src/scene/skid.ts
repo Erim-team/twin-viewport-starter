@@ -120,8 +120,9 @@ export function buildSkid(scene: T.Scene) {
   shaft.position.y = axis
   skid.add(shaft)
   cylinder(shaft, 0.116, 3.32, 0.26, 0, 0, m.trim)
+  const coupling = m.flange.clone()
   for (const x of [-1.06, -0.76]) {
-    cylinder(shaft, 0.275, 0.18, x, 0, 0, m.flange)
+    cylinder(shaft, 0.275, 0.18, x, 0, 0, coupling)
     for (let index = 0; index < 6; index++) {
       const angle = index * Math.PI / 3
       cylinder(shaft, 0.034, 0.206, x, 0.223 * Math.cos(angle), 0.223 * Math.sin(angle), m.brass, 'x', 6)
@@ -221,7 +222,7 @@ export function buildSkid(scene: T.Scene) {
   box(skid, 0.39, 0.033, 0.23, 2.52, 0.422, 0.77, m.paint)
 
   return {
-    shaft, bearings, beacons, halos,
+    shaft, coupling, bearings, beacons, halos,
     setWireframe(enabled: boolean) {
       for (const mesh of meshes) {
         const material = mesh.material

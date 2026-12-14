@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { HEALTH_COLORS, MODES } from '../sim/telemetry'
-import type { Health, Mode } from '../sim/telemetry'
+import { HEALTH_COLORS, MODES, SENSORS, sensorReadings } from '../sim/telemetry'
+import type { Sample, Mode } from '../sim/telemetry'
 import { buildSkid } from './skid'
 
 const presets = {
@@ -18,7 +18,8 @@ export type CameraPreset = keyof typeof presets
 type Props = {
   rpm: number
   mode: Mode
-  health: Health
+  sample: Sample
+  hotspots: boolean
   playing: boolean
   orbit: boolean
   wireframe: boolean
@@ -28,6 +29,8 @@ type Props = {
 
 export function Viewport(props: Props) {
   const host = useRef<HTMLDivElement>(null)
+  const leaders = useRef<(SVGGElement | null)[]>([])
+  const readings = sensorReadings(props.sample)
   const settings = useRef(props)
   const [failed, setFailed] = useState(false)
   useEffect(() => { settings.current = props }, [props])
@@ -82,6 +85,14 @@ export function Viewport(props: Props) {
     scene.add(fill)
 
     const skid = buildSkid(scene)
+    const anchors = [
+      new T.Vector3(-2.4, 1.88, 0.08),
+      new T.Vector3(-0.91, 0, 0),
+      new T.Vector3(0, 1.39, 0.36),
+      new T.Vector3(2.18, 1.45, 0.5),
+    ]
+    const parents = [scene, skid.shaft, skid.bearings[0], scene]
+    const point = new T.Vector3()
     const resize = () => {
       const { clientWidth: width, clientHeight: height } = element
       if (!width || !height) return
@@ -121,15 +132,19 @@ export function Viewport(props: Props) {
         phase = (phase + speed * Math.PI * dt / 30) % (Math.PI * 2)
         vibration = T.MathUtils.damp(vibration, MODES[state.mode].motion * speed / 1800, 8, dt)
       }
-      const color = HEALTH_COLORS[state.health]
-      const wobble = Math.sin(phase) * vibration
+      const color = HEALTH_COLORS[state.sample.health]
+      const misaligned = state.mode === 'misalignment'
+      skid.coupling.emissive.set(misaligned ? '#ff621e' : '#000000')
+      skid.coupling.emissiveIntensity = 1.2 + 0.3 * Math.sin(elapsed * 4)
+      const motionPhase = misaligned ? 2 * phase : phase
+      const wobble = Math.sin(motionPhase) * vibration
       skid.shaft.rotation.x = phase
       skid.shaft.position.z = wobble
-      skid.shaft.position.y = 1.11 + Math.cos(phase) * vibration
+      skid.shaft.position.y = 1.11 + Math.cos(motionPhase) * vibration
       skid.bearings.forEach((bearing, index) => {
         bearing.rotation.x = wobble * (index === 0 ? 0.58 : 0.81)
-        bearing.position.y = Math.cos(phase + index * 1.4) * vibration * 0.43
-        const pulse = 1.3 + (state.health === 'NOMINAL' ? 0.45 : 1.05) * Math.sin(elapsed * 4 - index)
+        bearing.position.y = Math.cos(motionPhase + index * 1.4) * vibration * 0.43
+        const pulse = 1.3 + (state.sample.health === 'NOMINAL' ? 0.45 : 1.05) * Math.sin(elapsed * 4 - index)
         skid.beacons[index].color.set(color)
         skid.beacons[index].emissive.set(color)
         skid.beacons[index].emissiveIntensity = pulse
@@ -169,6 +184,21 @@ export function Viewport(props: Props) {
       controls.autoRotate = state.orbit && remaining === 0
       controls.update(dt)
       renderer.render(scene, camera)
+      if (state.hotspots) {
+        const { clientWidth, clientHeight } = element
+        anchors.forEach((anchor, i) => {
+          const group = leaders.current[i]
+          if (!group) return
+          point.copy(anchor).applyMatrix4(parents[i].matrixWorld).project(camera)
+          const x = (point.x + 1) * clientWidth / 2
+          const y = (1 - point.y) * clientHeight / 2
+          group.style.visibility = Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) > 1 ? 'hidden' : 'visible'
+          group.children[0].setAttribute('x2', String(x))
+          group.children[0].setAttribute('y2', String(y))
+          group.children[1].setAttribute('cx', String(x))
+          group.children[1].setAttribute('cy', String(y))
+        })
+      }
     })
 
     return () => {
@@ -193,6 +223,27 @@ export function Viewport(props: Props) {
 
   return (
     <div className="scene" ref={host} role="img" aria-label="Interactive 3D model of a motor, coupling, two instrumented bearings and centrifugal pump mounted on a steel skid">
+      {props.hotspots && !failed && <div className="hotspots">
+        {SENSORS.map((sensor, i) => {
+          const { vibration, temperature } = readings[sensor]
+          const active = (sensor === 'Coupling' && props.mode === 'misalignment')
+            || (sensor === 'DE Bearing' && props.mode === 'wear')
+          const x = i < 2 ? '25%' : '75%'
+          const y = i === 0 || i === 2 ? '12%' : '88%'
+          return <div key={sensor} className={active ? 'active' : ''}>
+            <svg aria-hidden="true">
+              <g ref={node => { leaders.current[i] = node }}>
+                <line x1={x} y1={y} x2={x} y2={y} stroke="currentColor" />
+                <circle cx={x} cy={y} r="4" fill="currentColor" stroke="#101923" />
+              </g>
+            </svg>
+            <div className="tag" style={{ left: x, top: y }}>
+              <strong>{sensor}</strong>
+              {vibration.toFixed(2)} mm/s · {temperature.toFixed(1)}°C
+            </div>
+          </div>
+        })}
+      </div>}
       {failed && <p className="scene-error">The 3D view requires WebGL. Telemetry controls are available.</p>}
     </div>
   )

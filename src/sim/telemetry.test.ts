@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   clampRpm, DEFAULT_RPM, HISTORY_LENGTH, initialHistory, MAX_RPM, MIN_RPM, MODES,
-  SAMPLE_INTERVAL, sampleTelemetry,
+  SAMPLE_INTERVAL, sampleTelemetry, sensorReadings,
 } from './telemetry'
+import { serialize } from './export'
 import type { Mode } from './telemetry'
 
 describe('synthetic telemetry', () => {
@@ -49,5 +50,52 @@ describe('synthetic telemetry', () => {
     expect(history.at(-1)).toEqual(sampleTelemetry('wear', DEFAULT_RPM, 5))
     expect(history.at(-2)).toEqual(sampleTelemetry('wear', DEFAULT_RPM, 5 - SAMPLE_INTERVAL))
     expect(history[0]).not.toEqual(history.at(-1))
+  })
+})
+
+describe('shaft misalignment', () => {
+  it('peaks twice per turn and scales with shaft speed', () => {
+    for (const rpm of [MIN_RPM, DEFAULT_RPM, MAX_RPM]) {
+      const turn = 60 / rpm
+      const at = (turns: number) => sampleTelemetry('misalignment', rpm, turn * turns)
+      const peak = Math.SQRT2 * at(0).secondOrderRms
+      expect(peak).toBeGreaterThan(0)
+      expect(at(0.125).secondOrderVelocity).toBeCloseTo(peak)
+      expect(at(0.375).secondOrderVelocity).toBeCloseTo(-peak)
+      expect(at(0.625).secondOrderVelocity).toBeCloseTo(peak)
+      expect(sampleTelemetry('wear', rpm, 1).secondOrderRms).toBe(0)
+    }
+  })
+
+  it('concentrates heat and vibration at the coupling', () => {
+    const reading = sampleTelemetry('misalignment', DEFAULT_RPM, 0)
+    expect(reading.health).toBe('ELEVATED')
+    expect(sampleTelemetry('misalignment', MAX_RPM, 0).health).toBe('ALERT')
+    const sensors = sensorReadings(reading)
+    expect(sensors.Coupling.temperature).toBeGreaterThan(reading.temperature)
+    expect(sensors.Coupling.vibration).toBeGreaterThan(reading.vibration)
+    expect(sensors).toEqual(sensorReadings(sampleTelemetry('misalignment', DEFAULT_RPM, 0)))
+  })
+})
+
+describe('telemetry downloads', () => {
+  const history = initialHistory('normal', DEFAULT_RPM, 8)
+  history.push(sampleTelemetry('wear', MAX_RPM, 8 + SAMPLE_INTERVAL))
+  history.shift()
+
+  it('distinguishes paused settings from the last recorded operating point', () => {
+    const data = JSON.parse(serialize(history, 'misalignment', 900, 'json'))
+    expect(data.synthetic).toBe(true)
+    expect(data.parameters).toEqual({ active_mode: 'misalignment', active_rpm: 900, interval_s: SAMPLE_INTERVAL })
+    expect(data.samples).toHaveLength(HISTORY_LENGTH)
+    expect(data.samples.at(-1)).toMatchObject({ time_s: 8.12, mode: 'wear', rpm: MAX_RPM })
+  })
+
+  it('preserves sample order, units and active settings in CSV', () => {
+    const [header, ...rows] = serialize(history, 'wear', MAX_RPM, 'csv').split('\r\n')
+    expect(header).toContain('time_s,mode,rpm,rms_mm_s,bearing_temp_c,health')
+    expect(rows).toHaveLength(HISTORY_LENGTH)
+    expect(rows[0]).toContain(',normal,1800,')
+    expect(rows.at(-1)?.split(',').slice(0, 6)).toEqual(['wear', '3600', '0.12', '8.12', 'wear', '3600'])
   })
 })

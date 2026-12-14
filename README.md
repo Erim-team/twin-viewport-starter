@@ -9,22 +9,30 @@ A browser-native industrial digital twin starter by **ERIM Team**. Inspect a pro
 
 ## Screenshots
 
-### Normal operation
+### Nominal operation
 
 ![Overview of the rotary drive skid at 1,800 RPM with nominal telemetry](docs/screenshots/viewport-nominal.png)
 
 ### Bearing wear at maximum speed
 
-![Bearing Focus camera at 3,600 RPM with an alert, hotter telemetry, and rose sensor beacons](docs/screenshots/viewport-fault.png)
+![Drive skid at 3,600 RPM with an alert, hotter telemetry, and rose sensor beacons](docs/screenshots/viewport-fault.png)
 
-## Features
+### Shaft misalignment
+
+![Coupling highlighted with live sensor readings and a twice-per-turn vibration component](docs/screenshots/viewport-misalignment.png)
+
+## Features in v0.2.0
 
 - A procedural steel skid with a ribbed motor, flexible coupling, exposed rotor, two instrumented bearings, and a flanged centrifugal pump.
-- Normal, Shaft Imbalance, Bearing Wear, and Misalignment modes with a 600–3,600 RPM range.
+- Nominal, Shaft Imbalance, Bearing Wear, and Shaft Misalignment modes with a 600–3,600 RPM range.
 - Orbit, zoom, auto-orbit, solid and wireframe views, plus four animated camera presets.
 - Rolling RMS vibration and bearing temperature sparklines, shaft RPM, and health-colored sensor beacons.
 - Pause and resume for the rotor, beacon pulse, and telemetry history. Camera controls remain available while paused.
-- Keyboard shortcuts: `Space` (play/pause), `O` (auto-orbit), `W` (solid/wireframe), and `1`–`4` (camera presets).
+- Keyboard shortcuts: `Space` (play/pause), `H` (hotspots), `O` (auto-orbit), `W` (solid/wireframe), and `1`–`4` (camera presets).
+
+Turn on **Hotspots** to compare RMS velocity (mm/s) and temperature (°C) at the drive motor, coupling, drive-end bearing and pump volute. At 1,800 RPM, shaft misalignment adds a 60 Hz component (twice the shaft frequency). Its RMS contribution is combined in quadrature with the background vibration. The orange coupling marks the affected assembly.
+
+**CSV** and **JSON** download the last 64 synthetic samples at 120 ms intervals, oldest first. Each row retains its mode and RPM. Active settings are recorded separately so changing controls while paused leaves the recorded history intact. Negative times represent simulated history before startup. The second-order velocity column contains instantaneous snapshots. Use the analytical RMS column for comparison because this trend cadence cannot resolve the waveform. Downloads stay in the browser.
 
 All measurements and health thresholds are synthetic. They illustrate interface behavior and are unsuitable for equipment diagnosis.
 
